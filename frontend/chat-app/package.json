@@ -1,8 +1,8 @@
 {
   "name": "chat-app",
   "version": "0.0.1",
-  "description": "A Quasar Project",
-  "productName": "Quasar App",
+  "description": "ZChat 公共聊天室",
+  "productName": "ZChat",
   "author": "Zhengfu200 <luguanyu08222@gmail.com>",
   "type": "module",
   "private": true,

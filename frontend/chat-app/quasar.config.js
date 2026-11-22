@@ -59,7 +59,7 @@ export default defineConfig((/* ctx */) => {
 
       // rebuildCache: true, // rebuilds Vite/linter/etc cache on startup
 
-      publicPath: isPagesBuild ? './' : '/',
+      publicPath: isPagesBuild ? '/ZChat_v1/' : '/',
       // analyze: true,
       env: { ZCHAT_BACKEND_URL: backendUrl?.origin || '' },
       // rawDefine: {}
