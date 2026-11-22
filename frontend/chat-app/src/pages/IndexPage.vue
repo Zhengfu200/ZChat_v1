@@ -103,6 +103,10 @@
     </q-dialog>
 
     <div class="chat-container">
+      <div v-if="hasLoadedChatrooms && !current_chatroom_id" class="q-pa-md text-center">
+        <p>还没有聊天室。</p>
+        <q-btn color="primary" label="新建聊天室" @click="newChatroomDialogVisible = true" />
+      </div>
       <div class="message-container">
         <q-chat-message v-for="msg in messages" :key="msg.name" :sent="msg.name === name" :name="null" name-html
           :avatar="msg.avatar_url ? msg.avatar_url : 'https://img.icons8.com/?size=100&id=YXG86oegZMMh&format=png&color=000000'"
@@ -154,7 +158,7 @@
       </q-card>
     </q-slide-transition>
 
-    <div class="chat-input-container">
+    <div v-if="current_chatroom" class="chat-input-container">
       <q-btn :icon="InputContainerVisible ? matChevronRight : matChevronLeft" round class="send-btn q-btn-shadow"
         @click="hideInputContainer" style="background-color: #ECF0F1; margin-right: 10px;" />
       <q-input v-if="InputContainerVisible" v-model="message" :label="message_isReply == 1 ? message_Reply : '消息'"
@@ -189,17 +193,17 @@
     </div>
 
     <q-dialog v-model="uploadFileDialogVisible_1" backdrop-filter="blur(4px) saturate(150%)">
-      <q-uploader :url="`${backendUrl}/api/upload`" style="max-width: 300px" accept="image/*"
+      <q-uploader :url="`${backendUrl}/api/upload`" :headers="uploadHeaders" style="max-width: 300px" accept="image/*"
         @uploaded="handleUploadSuccess" @upload-error="handleUploadError" field-name="file" label="📷 Upload Images" />
     </q-dialog>
 
     <q-dialog v-model="uploadFileDialogVisible_2" backdrop-filter="blur(4px) saturate(150%)">
-      <q-uploader :url="`${backendUrl}/api/upload`" style="max-width: 300px" accept="video/*"
+      <q-uploader :url="`${backendUrl}/api/upload`" :headers="uploadHeaders" style="max-width: 300px" accept="video/*"
         @uploaded="handleUploadSuccess" @upload-error="handleUploadError" field-name="file" label="📹 Upload Videos" />
     </q-dialog>
 
     <q-dialog v-model="uploadFileDialogVisible_3" backdrop-filter="blur(4px) saturate(150%)">
-      <q-uploader :url="`${backendUrl}/api/upload`" style="max-width: 300px" @uploaded="handleUploadSuccess"
+      <q-uploader :url="`${backendUrl}/api/upload`" :headers="uploadHeaders" style="max-width: 300px" @uploaded="handleUploadSuccess"
         @upload-error="handleUploadError" field-name="file" label="📁 Upload Files" />
     </q-dialog>
   </q-page>
@@ -225,6 +229,7 @@ export default {
       leftDrawerOpen_1: false, newChatroomDialogVisible: false, expansionVisible: false, uploadFileDialogVisible_1: false, uploadFileDialogVisible_2: false, uploadFileDialogVisible_3: false, siderVisible: false, InputContainerVisible: true,
       current_chatroom: '', current_chatroom_id: '', current_chatroom_moderator: [], allBadges: [],
       chatrooms: [],
+      hasLoadedChatrooms: false,
       showDetails: false,
       current_chatroom_owner: '',
       badges: [], all_badges: [],
@@ -234,31 +239,34 @@ export default {
       matChevronRight, matChevronLeft,
     };
   },
-  mounted() {
-    this.current_chatroom_id = localStorage.getItem('current_chatroom_id');
-    if (this.current_chatroom_id == null) {
-      localStorage.setItem('current_chatroom_id', 1);
-      this.current_chatroom_id = 1;
+  computed: {
+    uploadHeaders() {
+      return [{ name: 'Authorization', value: `Bearer ${localStorage.getItem('token')}` }];
     }
+  },
+  mounted() {
     const token = localStorage.getItem('token');
-    console.log(token);
-    if (!localStorage.getItem('token')) {
+    if (!token) {
       this.$router.push('/login');
       return;
     }
 
     try {
       const decodedToken = jwtDecode(token);
-      console.log(decodedToken);
       this.name = decodedToken.username;
       this.Id = decodedToken.userId;
       this.avatar_url = decodedToken.user_avatar;
     } catch (err) {
       console.error("Invalid token or decoding failed:", err);
       this.$router.push('/login');
+      return;
     }
     this.connetWebsocket();
-    this.fetchChatrooms();
+    this.fetchAllChatrooms().then(() => {
+      const savedId = Number(localStorage.getItem('current_chatroom_id'));
+      const room = this.chatrooms.find(chatroom => chatroom.id === savedId) || this.chatrooms[0];
+      if (room) this.switchChatRoom(room.id);
+    });
     this.fetchAccountInfo();
 
     setInterval(this.updateTime, 1000);
@@ -318,10 +326,14 @@ export default {
       };
     },
     async fetchAllChatrooms() {
-      fetch(`${backendUrl}/api/all_chatrooms`)
-        .then(response => response.json())
+      return fetch(`${backendUrl}/api/all_chatrooms`)
+        .then(response => {
+          if (!response.ok) throw new Error('聊天室列表加载失败');
+          return response.json();
+        })
         .then(data => {
           this.chatrooms = data.chatrooms;
+          this.hasLoadedChatrooms = true;
         })
         .catch(err => {
           console.error("Error fetching chatrooms:", err);
@@ -368,7 +380,7 @@ export default {
     sendMessage() {
       if (this.isConnected && this.message && this.name) {
         const currentTime = new Date().toLocaleTimeString();
-        const msg = { action: this.ws_action, chatroom: this.current_chatroom, Id: this.Id, name: this.name, avatar: this.avatar_url, message: this.message, currentTime: currentTime, message_type: parseInt(this.message_type, 10), message_isReply: this.message_isReply, message_Reply: this.message_Reply };
+        const msg = { action: this.ws_action, chatroom: this.current_chatroom, token: localStorage.getItem('token'), message: this.message, currentTime: currentTime, message_type: parseInt(this.message_type, 10), message_isReply: this.message_isReply, message_Reply: this.message_Reply };
         this.ws.send(JSON.stringify(msg));
         this.message = '';
         this.message_type = 1;
@@ -440,16 +452,13 @@ export default {
           position: 'top'
         });
       } else {
-        console.log('创建聊天室: ', this.newChatroomName);
-        this.newChatroomDialogVisible = false;
         fetch(`${backendUrl}/api/CreateChatRoom`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
+            Authorization: `Bearer ${localStorage.getItem('token')}`,
           },
           body: JSON.stringify({
-            Id: this.Id,
-            name: this.name,
             NewChatroomName: this.newChatroomName
           })
         })
@@ -459,17 +468,18 @@ export default {
                 throw new Error(error.error);
               });
             }
+            return response.json();
           })
           .then((data) => {
-            console.log('聊天室创建成功:', data);
             this.$q.notify({
               type: 'positive',
               message: '聊天室创建成功',
               position: 'top'
             });
             this.newChatroomDialogVisible = false;
-            this.fetchChatrooms();
-            window.location.reload()
+            this.newChatroomName = '';
+            this.switchChatRoom(data.chatroomId);
+            this.fetchAllChatrooms();
           })
           .catch(error => {
             this.$q.notify({
@@ -542,7 +552,7 @@ export default {
     handleUploadSuccess({ xhr }) {
       const response = JSON.parse(xhr.responseText);
       const filename = response.filename;
-      this.message = `${backendUrl}/file/${filename}`
+      this.message = `${backendUrl}/file/${encodeURIComponent(filename)}`
       this.sendMessage();
       console.log(this.message)
       this.$q.notify({

@@ -1,6 +1,7 @@
 const express = require('express');
+const { createServer } = require('node:http');
 const sqlite3 = require('sqlite3').verbose();
-const { WebSocketServer } = require('ws');
+const { WebSocket, WebSocketServer } = require('ws');
 const path = require('path');
 const jwt = require('jsonwebtoken');
 const bodyParser = require('body-parser');
@@ -15,11 +16,12 @@ const { deleteMessages, deleteChatrooms } = require('./js/deleteChatrooms');
 const { login , register} = require('./js/userManager');
 const { ServerStatus } = require('./js/serverStatus');
 const multer = require('multer');
+const { port, host, frontendOrigin, jwtSecret: JWT_SECRET } = require('./runtime');
 
 //聊天室管理数据库
 const chatroomsDb = new sqlite3.Database('./Chatrooms.db');
 chatroomsDb.serialize(() => {
-  chatroomsDb.run("CREATE TABLE IF NOT EXISTS chatrooms (id INTEGER PRIMARY KEY, name TEXT UNIQUE, db_path TEXT, owner_id INTEGER)");
+  chatroomsDb.run("CREATE TABLE IF NOT EXISTS chatrooms (id INTEGER PRIMARY KEY, name TEXT UNIQUE, db_path TEXT, owner_id INTEGER, owner TEXT)");
 });
 
 //用户管理数据库
@@ -33,10 +35,13 @@ app.use(express.static(path.join(__dirname, 'public')));
 app.use(express.json());
 
 const cors = require('cors');
-app.use(cors());
+app.use(cors({ origin: frontendOrigin || '*' }));
+app.use('/api', (req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store');
+  next();
+});
 app.use(bodyParser.json());
 
-const JWT_SECRET = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VybmFtZSI6Ind3dy5ranNvbi5jb20iLCJzdWIiOiJkZW1vIiwiaWF0IjoxNzM3OTczOTMyLCJuYmYiOjE3Mzc5NzM5MzIsImV4cCI6MTczODA2MDMzMn0.T7gBlg6XwSLWMx5vwXihH3B1q7B8SyJohhrTdXOtGBw';
 
 //获取所有聊天室
 app.get('/api/all_chatrooms', (req, res) => {
@@ -139,129 +144,108 @@ app.get('/api/chatroomBadges', (req, res) => {
 });
 
 // 创建 HTTP 服务器
-const server = app.listen(3000, () => {
-  console.log('Server running on http://localhost:3000');
-});
+const server = createServer(app);
 
 // 创建 WebSocket 服务器
-const wss = new WebSocketServer({ noServer: true });
-wss.on('connection', (ws) => {
-  console.log("WebSocket connection established");
-  ws.on('message', (data) => {
-    const { action, chatroom, Id } = JSON.parse(data);
+const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
 
-    //从Chatrooms.db定位Chatroom,查找历史消息数据库所在路径
-    chatroomsDb.get("SELECT * FROM chatrooms WHERE name = ?", [chatroom], (err, row) => {
-      if (err) {
-        return res.status(500).json({ error: '查询聊天室信息失败' });
-      }
-      if (!row) {
-        return res.status(404).json({ error: '找不到匹配的聊天室' });
-      }
-      const dbPath = row.db_path
-      let badges = [];
+function requireUser(req, res, next) {
+  try {
+    req.user = jwt.verify((req.get('Authorization') || '').replace(/^Bearer /i, ''), JWT_SECRET);
+  } catch {
+    return res.status(401).json({ error: '请重新登录' });
+  }
+  next();
+}
 
-      if (!fs.existsSync(dbPath)) {
-        return res.status(404).json({ error: 'Chatroom not found' });
-      }
-      //连接消息数据库
-      const messages_db = new sqlite3.Database(dbPath);
-
-      if (action == 'send') {
-        console.log('send message')
-        const { name, message, avatar, currentTime, message_type, message_isReply, message_Reply } = JSON.parse(data);
-        messages_db.get('SELECT id FROM ban WHERE id = ?', [Id], (err, row) => {
-          if (err) {
-            console.log("查询ban表失败")
-          }
-
-          if (!row) {
-            messages_db.all("PRAGMA table_info(badges)", (err, columns) => {
-              if (err) {
-                console.error('查询badges表字段失败：', err);
-                return;
-              }
-              const fieldNames = columns.map(col => col.name);
-
-              messages_db.get("SELECT * FROM badges", (err, badgeRow) => {
-                if (err) {
-                  console.error('查询 badges 表失败:', err);
-                  return;
-                }
-                //检索badges字段中的内容，并于当前用户id匹配
-                if (badgeRow) {
-                  fieldNames.forEach(field => {
-                    if (badgeRow[field]) {
-                      try {
-                        const idsList = JSON.parse(badgeRow[field]);
-                        if (Array.isArray(idsList) && idsList.includes(Id.toString())) {
-                          badges.push(field);
-                        } else {
-                        }
-                      } catch (err) {
-                        console.error('解析 badges 表数据失败:', err);
-                        return;
-                      }
-                    }
-                  })
-                  messages_db.run("INSERT INTO messages (name, name_id, message, avatar_url, date, badges, type, isReply, reply) VALUES (?, ? ,?, ?, ?, ?, ?, ?, ?)", [name, Id, message, avatar, currentTime, JSON.stringify(badges), message_type, message_isReply, message_Reply], function (err) {
-                    if (err) {
-                      console.error(err);
-                    } else {
-                      wss.clients.forEach((client) => {
-                        if (client.readyState === ws.OPEN) {
-                          client.send(JSON.stringify({ action: 'newMessage', name, Id, message, avatar, currentTime, badges, message_type, message_isReply, message_Reply }));
-                        }
-                      });
-                    }
-                  });
-                }
-              })
-            })
-          } else {
-            console.log("用户被封禁")
-            ws.send(JSON.stringify({ success: false, message: '你已被禁言' }));
-          }
-        });
-      } else if (action == 'recall') {
-        const { message_id, name_id, token } = JSON.parse(data);
-        jwt.verify(token, JWT_SECRET, (err, decoded) => {
-          if (err) {
-            console.log('Token is invalid');
-            return ws.send(JSON.stringify({ success: false, message: 'Token is invalid' }));
-          }
-          const userId = decoded.userId;
-          if (name_id == userId) {
-            messages_db.get("SELECT * FROM messages WHERE id = ?", [message_id], (err, row) => {
-              if (err) {
-                console.error('查询消息失败：', err);
-                return ws.send(JSON.stringify({ success: false, message: '查询消息失败' }));
-              }
-              if (!row) {
-                return ws.send(JSON.stringify({ success: false, message: '找不到该消息' }));
-              }
-              messages_db.run("UPDATE messages SET message = ?, type = ? WHERE id = ?", ['原消息已撤回', 1, message_id], function (err) {
-                if (err) {
-                  console.error('撤回消息失败：', err);
-                } else {
-                  wss.clients.forEach((client) => {
-                    if (client.readyState === ws.OPEN) {
-                      client.send(JSON.stringify({ action: 'messageRevoked', success: true, message: '消息已撤回' }));
-                    }
-                  });
-                }
-              });
-            })
-          } else {
-            return ws.send(JSON.stringify({ success: false, message: '你无法撤回他人消息' }));
-          }
-        })
-      }
+function query(database, operation, sql, params = []) {
+  return new Promise((resolve, reject) => {
+    database[operation](sql, params, function (err, result) {
+      if (err) reject(err);
+      else resolve(operation === 'run' ? this.changes : result);
     });
   });
+}
 
-  ws.on('close', () => {
-    console.log("WebSocket connection closed");
+function broadcast(message) {
+  const payload = JSON.stringify(message);
+  for (const client of wss.clients) {
+    if (client.readyState === WebSocket.OPEN) client.send(payload);
+  }
+}
+
+wss.on('connection', ws => {
+  ws.on('error', error => console.error('WebSocket connection error:', error.message));
+  ws.on('message', async data => {
+    const reply = message => {
+      if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ success: false, message }));
+    };
+
+    let request;
+    try {
+      request = JSON.parse(data);
+      if (!request || typeof request.chatroom !== 'string' || !['send', 'recall'].includes(request.action)) {
+        return reply('无效的聊天请求');
+      }
+    } catch {
+      return reply('无效的聊天请求');
+    }
+
+    let user;
+    try {
+      user = jwt.verify(request.token, JWT_SECRET);
+    } catch {
+      return reply('请重新登录');
+    }
+
+    let messagesDb;
+    try {
+      const room = await query(chatroomsDb, 'get', 'SELECT db_path FROM chatrooms WHERE name = ?', [request.chatroom]);
+      if (!room || !fs.existsSync(room.db_path)) return reply('找不到匹配的聊天室');
+
+      messagesDb = new sqlite3.Database(room.db_path, sqlite3.OPEN_READWRITE);
+      const { userId: Id, username: name, user_avatar: avatar } = user;
+      if (request.action === 'recall') {
+        const changed = await query(
+          messagesDb,
+          'run',
+          'UPDATE messages SET message = ?, type = 1 WHERE id = ? AND name_id = ?',
+          ['原消息已撤回', request.message_id, Id]
+        );
+        if (!changed) return reply('只能撤回自己的消息');
+        broadcast({ action: 'messageRevoked', success: true, message: '消息已撤回' });
+        return;
+      }
+
+      const { message, currentTime, message_type, message_isReply, message_Reply } = request;
+      if (typeof message !== 'string' || !message.trim() || ![1, 2, 3, 4, 5].includes(message_type)) {
+        return reply('无效的消息');
+      }
+      const banned = await query(messagesDb, 'get', 'SELECT id FROM ban WHERE id = ?', [Id]);
+      if (banned) return reply('你已被禁言');
+
+      const badgeRow = await query(messagesDb, 'get', 'SELECT * FROM badges');
+      const badges = Object.entries(badgeRow || {}).filter(([, value]) => {
+        try {
+          const ids = JSON.parse(value);
+          return Array.isArray(ids) && ids.includes(String(Id));
+        } catch {
+          return false;
+        }
+      }).map(([badge]) => badge);
+      await query(
+        messagesDb,
+        'run',
+        'INSERT INTO messages (name, name_id, message, avatar_url, date, badges, type, isReply, reply) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [name, Id, message, avatar, currentTime, JSON.stringify(badges), message_type, message_isReply, message_Reply]
+      );
+      broadcast({ action: 'newMessage', name, Id, message, avatar, currentTime, badges, message_type, message_isReply, message_Reply });
+    } catch (error) {
+      console.error('WebSocket request failed:', error.message);
+      reply('聊天请求失败，请重试');
+    } finally {
+      messagesDb?.close();
+    }
   });
 });
 
@@ -402,20 +386,19 @@ app.post('/api/verifyChatroomOwner', (req, res) => {
 })
 
 //创建聊天室
-app.post('/api/CreateChatRoom', (req, res) => {
-  const { Id, name, NewChatroomName } = req.body;
+app.post('/api/CreateChatRoom', requireUser, (req, res) => {
+  const { userId: Id, username: name } = req.user;
+  const NewChatroomName = typeof req.body.NewChatroomName === 'string' ? req.body.NewChatroomName.trim() : '';
 
-  if (!name || !NewChatroomName || !Id) {
-    return res.status(400).json({ error: 'name and NewChatroomName are required' });
+  if (!NewChatroomName || NewChatroomName.length > 100) {
+    return res.status(400).json({ error: '聊天室名称须为 1–100 个字符' });
   }
 
   const dbName = `${crypto.randomBytes(4).toString('hex')}.db`;
   const dbPath = path.join(__dirname, './messages', dbName);
   const dbPath_relative = path.join('./messages', dbName);
 
-  if (!fs.existsSync(path.join(__dirname, './messages'))) {
-    fs.mkdirSync(path.join(__dirname, './messages'));
-  }
+  fs.mkdirSync(path.join(__dirname, './messages'), { recursive: true });
 
   const db = new sqlite3.Database(dbPath, (err) => {
     if (err) {
@@ -473,8 +456,10 @@ app.post('/api/CreateChatRoom', (req, res) => {
                 INSERT INTO chatrooms (name, owner, owner_id, db_path)
                 VALUES (?, ?, ?, ?)
               `;
-            chatroomsDb.run(insertChatroom, [NewChatroomName, name, Id, dbPath_relative], (err) => {
+            db.close();
+            chatroomsDb.run(insertChatroom, [NewChatroomName, name, Id, dbPath_relative], function (err) {
               if (err) {
+                fs.unlink(dbPath, () => {});
                 if (err.code === 'SQLITE_CONSTRAINT_UNIQUE') {
                   return res.status(400).json({ error: 'Chatroom name already exists' });
                 } else {
@@ -482,7 +467,7 @@ app.post('/api/CreateChatRoom', (req, res) => {
                   return res.status(500).json({ error: 'Failed to insert into chatrooms' });
                 }
               }
-              res.json({ message: 'Chatroom created successfully', dbPath: dbPath });
+              res.status(201).json({ message: 'Chatroom created successfully', chatroomId: this.lastID });
             });
           });
         })
@@ -498,53 +483,44 @@ app.get('/api/accountInfo', accountInfo);
 app.post('/api/editAccount', editAccount);
 
 //文件上传
+const uploadDirectory = path.join(__dirname, 'src');
+fs.mkdirSync(uploadDirectory, { recursive: true });
+
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
-    cb(null, path.join(__dirname, '/src'));
+    cb(null, uploadDirectory);
   },
   filename: function (req, file, cb) {
-    let fileName = file.originalname;
-    let filePath = path.join(__dirname, '/src', fileName);
-    while (fs.existsSync(filePath)) {
-      fileName = generateRandomFileName(file.originalname);
-      filePath = path.join(__dirname, '/src', fileName);
-    }
-
-    cb(null, fileName);
+    cb(null, generateRandomFileName(file.originalname));
   }
 });
 
-const upload = multer({ storage: storage })
+const upload = multer({ storage, limits: { fileSize: 10 * 1024 * 1024 } });
 
 
-app.post('/api/upload', upload.single('file'), (req, res) => {
+app.post('/api/upload', requireUser, upload.single('file'), (req, res) => {
   if (!req.file) {
     console.log('No file uploaded.')
     return res.status(400).send('No file uploaded.');
   }
-  console.log(req.file.filename)
   res.status(200).json({ filename: req.file.filename });
 });
 
 //文件接口
 app.get('/file/:filename', (req, res) => {
   const filename = req.params.filename;
-  const filePath = path.join(__dirname, '/src', filename);
-
-  if (fs.existsSync(filePath)) {
-    const mimeType = getMimeType(filename);
-    if (mimeType === 'application/octet-stream') {
-      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
-    } else {
-      res.setHeader('Content-Disposition', `inline; filename="${filename}"`);
-    }
-    res.setHeader('Content-Type', mimeType);
-    const fileStream = fs.createReadStream(filePath);
-    fileStream.pipe(res);
-  } else {
-    res.status(404).send('File not found');
+  if (filename.startsWith('.') || /[\\/]/.test(filename)) {
+    return res.sendStatus(404);
   }
-})
+  const mimeType = getMimeType(filename);
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Content-Type', mimeType);
+  if (mimeType === 'application/octet-stream') {
+    res.attachment(filename);
+    res.setHeader('Content-Type', mimeType);
+  }
+  res.sendFile(filename, { root: uploadDirectory });
+});
 
 //获取聊天室管理员列表
 app.get('/api/chatroomModerators', (req, res) => {
@@ -662,7 +638,26 @@ function generateRandomFileName(originalName) {
 
 // HTTP 升级为 WebSocket 连接
 server.on('upgrade', (req, socket, head) => {
+  if (frontendOrigin && req.headers.origin && req.headers.origin !== frontendOrigin) {
+    socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
+    return;
+  }
   wss.handleUpgrade(req, socket, head, (ws) => {
     wss.emit('connection', ws, req);
   });
+});
+
+chatroomsDb.all('PRAGMA table_info(chatrooms)', (err, columns) => {
+  if (err) throw err;
+  const listen = () => server.listen(port, host, () => {
+    console.log(`Server listening on ${host}:${port}`);
+  });
+  if (columns.some(column => column.name === 'owner')) {
+    listen();
+  } else {
+    chatroomsDb.run('ALTER TABLE chatrooms ADD COLUMN owner TEXT', error => {
+      if (error) throw error;
+      listen();
+    });
+  }
 });

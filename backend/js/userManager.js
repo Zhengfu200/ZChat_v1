@@ -3,10 +3,13 @@ const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 
 const user_db = new sqlite3.Database('./users.db');
-const JWT_SECRET = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VybmFtZSI6Ind3dy5ranNvbi5jb20iLCJzdWIiOiJkZW1vIiwiaWF0IjoxNzM3OTczOTMyLCJuYmYiOjE3Mzc5NzM5MzIsImV4cCI6MTczODA2MDMzMn0.T7gBlg6XwSLWMx5vwXihH3B1q7B8SyJohhrTdXOtGBw';
+const { jwtSecret: JWT_SECRET } = require('../runtime');
 
 const login = (req, res) => {
     const { username, password } = req.body;
+    if (typeof username !== 'string' || typeof password !== 'string') {
+        return res.status(400).json({ error: '请输入用户名和密码' });
+    }
 
     user_db.get("SELECT * FROM users WHERE username = ?", [username], (err, row) => {
         if (err || !row) {
@@ -27,6 +30,9 @@ const login = (req, res) => {
 
 const register = (req, res) => {
     const { username, password, avatar_url } = req.body;
+    if (typeof username !== 'string' || !username.trim() || typeof password !== 'string' || !password) {
+        return res.status(400).json({ error: '请输入用户名和密码' });
+    }
     user_db.get("SELECT * FROM users WHERE username = ?", [username], (err, row) => {
         if (err) {
             return res.status(500).json({ error: '数据库查询错误' });
@@ -43,9 +49,9 @@ const register = (req, res) => {
                 if (err) {
                     return res.status(500).json({ error: 'Failed to register user' });
                 }
-                console.log('用户名', username, '用户密码', hashedPassword, "用户头像", avatar_url);
                 res.status(201).json({ message: 'User registered successfully' });
             });
+            stmt.finalize();
         });
     });
 }

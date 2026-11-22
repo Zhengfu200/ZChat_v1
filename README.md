@@ -23,6 +23,8 @@ GitHub Pages 发布 `frontend/chat-app` 的 SPA。聊天服务在 `backend` 下�
 构建 Pages 版本时设置 `ZCHAT_PAGES=true`。如需启用注册、登录、聊天和上传，同时将 `ZCHAT_BACKEND_URL` 设为后端的 HTTPS 根地址（例如 `https://chat.example.com`）。WebSocket 会自动使用同一地址的 `wss://`。省略该变量会构建前端预览。常规本地构建和开发默认连接 `http://localhost:3000`。
 
 在 `frontend/chat-app` 中运行 `npm ci` 和 `npm run build`。将 `dist/spa` 内的产物发布到 `gh-pages` 分支的根目录，并保留空的 `.nojekyll` 文件。GitHub Pages 的发布源为 `gh-pages` 分支的 `/`。
+
+Serv00 上的后端通过 HTTPS 反向代理到 Node.js 的本地监听端口，并在同一域名上提供 WebSocket。启动时在 `backend` 的部署目录执行 `node --env-file=.env server.js`。生产环境使用 `NODE_ENV=production`、`HOST`、`PORT`、`ZCHAT_FRONTEND_ORIGIN`（GitHub Pages 的源，例如 `https://zhengfu200.github.io`）以及私有的 `ZCHAT_JWT_SECRET`（至少 32 字符）。更新时保留部署目录中的 `.env`、SQLite 文件、`messages/` 和 `src/`。
 ---
 
 ### ✅ Zchat_v1已实现功能:
