@@ -7,7 +7,7 @@
 
 ### 关于项目：
 ##### Zchat旨在于任何低配置服务器上搭建在线聊天网站，Zchat_v1中所有接口均为公开接口，请谨慎使用！
-##### 项目[演示地址](https://zhengfu200.github.io/#/)(最新版本)
+##### 项目[演示地址](https://zhengfu200.github.io/ZChat_v1/)
 - 前端：![Static Badge](https://img.shields.io/badge/Vue-green)  ![Static Badge](https://img.shields.io/badge/Javascript-yellow)  ![Static Badge](https://img.shields.io/badge/Quasar-blue)
 - 后端：![Static Badge](https://img.shields.io/badge/Node.js-red)  ![Static Badge](https://img.shields.io/badge/Sqlite3-gray)    
 - [项目文件结构](#tree)
@@ -15,6 +15,14 @@
 - [Q&A](#Questions)
 - [下载](https://github.com/Zhengfu200/ZChat_v1/releases/tag/release)
 - 项目文档（正在写🖊️）
+
+### GitHub Pages 部署
+
+GitHub Pages 发布 `frontend/chat-app` 的 SPA。聊天服务在 `backend` 下运行，需要能处理 HTTPS 请求和 WebSocket 升级的公网入口，以及持久存储保存 SQLite 数据和上传文件。
+
+构建 Pages 版本时设置 `ZCHAT_PAGES=true`。如需启用注册、登录、聊天和上传，同时将 `ZCHAT_BACKEND_URL` 设为后端的 HTTPS 根地址（例如 `https://chat.example.com`）。WebSocket 会自动使用同一地址的 `wss://`。省略该变量会构建前端预览。常规本地构建和开发默认连接 `http://localhost:3000`。
+
+在 `frontend/chat-app` 中运行 `npm ci` 和 `npm run build`。将 `dist/spa` 内的产物发布到 `gh-pages` 分支的根目录，并保留空的 `.nojekyll` 文件。GitHub Pages 的发布源为 `gh-pages` 分支的 `/`。
 ---
 
 ### ✅ Zchat_v1已实现功能:

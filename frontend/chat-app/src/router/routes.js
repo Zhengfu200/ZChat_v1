@@ -6,6 +6,7 @@ import AccountInfo from 'src/pages/AccountInfo.vue';
 const routes = [
   {
     path: '/',
+    meta: { requiresBackend: true },
     component: () => import('layouts/MainLayout.vue'),
     children: [
       { path: '', component: () => import('pages/IndexPage.vue') }    ]
@@ -21,11 +22,13 @@ const routes = [
   {
     path: '/server-moderator',
     name: 'server-moderator',
+    meta: { requiresBackend: true },
     component: ServerModerator
   },
   {
     path: '/AccountInfo',
     name: 'AccountInfo',
+    meta: { requiresBackend: true },
     component: AccountInfo
   },
   // Always leave this as last one,

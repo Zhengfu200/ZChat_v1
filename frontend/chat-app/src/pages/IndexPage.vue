@@ -189,23 +189,24 @@
     </div>
 
     <q-dialog v-model="uploadFileDialogVisible_1" backdrop-filter="blur(4px) saturate(150%)">
-      <q-uploader url="http://localhost:3000/api/upload" style="max-width: 300px" accept="image/*"
+      <q-uploader :url="`${backendUrl}/api/upload`" style="max-width: 300px" accept="image/*"
         @uploaded="handleUploadSuccess" @upload-error="handleUploadError" field-name="file" label="📷 Upload Images" />
     </q-dialog>
 
     <q-dialog v-model="uploadFileDialogVisible_2" backdrop-filter="blur(4px) saturate(150%)">
-      <q-uploader url="http://localhost:3000/api/upload" style="max-width: 300px" accept="video/*"
+      <q-uploader :url="`${backendUrl}/api/upload`" style="max-width: 300px" accept="video/*"
         @uploaded="handleUploadSuccess" @upload-error="handleUploadError" field-name="file" label="📹 Upload Videos" />
     </q-dialog>
 
     <q-dialog v-model="uploadFileDialogVisible_3" backdrop-filter="blur(4px) saturate(150%)">
-      <q-uploader url="http://localhost:3000/api/upload" style="max-width: 300px" @uploaded="handleUploadSuccess"
+      <q-uploader :url="`${backendUrl}/api/upload`" style="max-width: 300px" @uploaded="handleUploadSuccess"
         @upload-error="handleUploadError" field-name="file" label="📁 Upload Files" />
     </q-dialog>
   </q-page>
 </template>
 
 <script>
+import { backendUrl, webSocketUrl } from 'src/backend';
 import { jwtDecode } from 'jwt-decode';
 import { matChevronRight, matChevronLeft } from '@quasar/extras/material-icons';
 
@@ -213,6 +214,7 @@ import { matChevronRight, matChevronLeft } from '@quasar/extras/material-icons';
 export default {
   data() {
     return {
+      backendUrl,
       messages: [],
       ws_action: 'send',
       message: '', message_type: '1', message_isReply: false, message_Reply: '',
@@ -264,7 +266,7 @@ export default {
   },
   methods: {
     async connetWebsocket() {
-      this.ws = new WebSocket(`ws://localhost:3000`);
+      this.ws = new WebSocket(webSocketUrl);
       this.ws.onopen = () => {
         this.isConnected = true;
         console.log("WebSocket connection established");
@@ -316,7 +318,7 @@ export default {
       };
     },
     async fetchAllChatrooms() {
-      fetch("http://localhost:3000/api/all_chatrooms")
+      fetch(`${backendUrl}/api/all_chatrooms`)
         .then(response => response.json())
         .then(data => {
           this.chatrooms = data.chatrooms;
@@ -326,7 +328,7 @@ export default {
         });
     },
     async fetchChatrooms() {
-      fetch(`http://localhost:3000/api/chatrooms?chatroom_id=${this.current_chatroom_id}`)
+      fetch(`${backendUrl}/api/chatrooms?chatroom_id=${this.current_chatroom_id}`)
         .then(response => response.json())
         .then(data => {
           this.current_chatroom_id = data.chatrooms.id;
@@ -345,7 +347,7 @@ export default {
         });
     },
     async fetchMessages() {
-      fetch(`http://localhost:3000/api/chatroomBadges?chatroom_id=${this.current_chatroom_id}`)
+      fetch(`${backendUrl}/api/chatroomBadges?chatroom_id=${this.current_chatroom_id}`)
         .then(response => response.json())
         .then(data => {
           this.all_badges = data.badges
@@ -354,7 +356,7 @@ export default {
         .catch(err => {
           console.error("Error fetching chatroom badges:", err);
         });
-      fetch(`http://localhost:3000/api/messages?chatroom_id=${this.current_chatroom_id}`)
+      fetch(`${backendUrl}/api/messages?chatroom_id=${this.current_chatroom_id}`)
         .then(response => response.json())
         .then(data => {
           this.messages = data.messages;
@@ -440,7 +442,7 @@ export default {
       } else {
         console.log('创建聊天室: ', this.newChatroomName);
         this.newChatroomDialogVisible = false;
-        fetch('http://localhost:3000/api/CreateChatRoom', {
+        fetch(`${backendUrl}/api/CreateChatRoom`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -479,7 +481,7 @@ export default {
       }
     },
     fetchAccountInfo() {
-      const url = `http://localhost:3000/api/accountInfo?id=${this.Id}`;
+      const url = `${backendUrl}/api/accountInfo?id=${this.Id}`;
       fetch(url)
         .then(response => {
           if (!response.ok) {
@@ -540,7 +542,7 @@ export default {
     handleUploadSuccess({ xhr }) {
       const response = JSON.parse(xhr.responseText);
       const filename = response.filename;
-      this.message = "http://localhost:3000/file/" + filename
+      this.message = `${backendUrl}/file/${filename}`
       this.sendMessage();
       console.log(this.message)
       this.$q.notify({
@@ -626,7 +628,7 @@ export default {
     },
     async getModerator() {
       try {
-        const url = `http://localhost:3000/api/chatroomModerators?chatroom_id=${this.current_chatroom_id}`;
+        const url = `${backendUrl}/api/chatroomModerators?chatroom_id=${this.current_chatroom_id}`;
         const response = await fetch(url);
         if (!response.ok) {
           throw new Error('请求失败，请重试');
@@ -643,7 +645,7 @@ export default {
     },
     async getAllBadges() {
       try {
-        const url = `http://localhost:3000/api/allBadges?chatroom_id=${this.current_chatroom_id}`;
+        const url = `${backendUrl}/api/allBadges?chatroom_id=${this.current_chatroom_id}`;
         const response = await fetch(url);
         if (!response.ok) {
           throw new Error('请求失败，请重试');

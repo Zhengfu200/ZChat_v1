@@ -20,7 +20,6 @@
     "jwt-decode": "^4.0.0",
     "markdown-it-vue": "^1.1.7",
     "quasar": "^2.16.0",
-    "sqlite3": "^5.1.7",
     "vue": "^3.4.18",
     "vue-router": "^4.0.0",
     "vue-showdown": "^4.2.0"

@@ -115,6 +115,7 @@
 </template>
 
 <script>
+import { backendUrl } from 'src/backend';
 import { matAddCircleOutline, matArrowBack } from '@quasar/extras/material-icons';
 
 export default {
@@ -180,7 +181,7 @@ export default {
                     });
                     return;
                 }
-                const response = await fetch('http://localhost:3000/api/mod', {
+                const response = await fetch(`${backendUrl}/api/mod`, {
                     method: 'POST',
                     headers: {
                         'Authorization': `Bearer ${token}`,
@@ -217,7 +218,7 @@ export default {
         },
         async getModerator() {
             try {
-                const url = `http://localhost:3000/api/chatroomModerators?chatroom_id=${this.chatroom_id}`;
+                const url = `${backendUrl}/api/chatroomModerators?chatroom_id=${this.chatroom_id}`;
                 const response = await fetch(url);
                 if (!response.ok) {
                     throw new Error('请求失败，请重试');
@@ -241,7 +242,7 @@ export default {
                 token: token,
             };
 
-            fetch('http://localhost:3000/api/addModerator', {
+            fetch(`${backendUrl}/api/addModerator`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json'
@@ -282,7 +283,7 @@ export default {
                 token: token,
             };
 
-            fetch('http://localhost:3000/api/deleteModerator', {
+            fetch(`${backendUrl}/api/deleteModerator`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json'
@@ -315,7 +316,7 @@ export default {
         },
         async getBanAccount() {
             try {
-                const url = `http://localhost:3000/api/allBanAccount?chatroom_id=${this.chatroom_id}`;
+                const url = `${backendUrl}/api/allBanAccount?chatroom_id=${this.chatroom_id}`;
                 const response = await fetch(url);
                 if (!response.ok) {
                     throw new Error('请求失败，请重试');
@@ -340,7 +341,7 @@ export default {
                 token: token,
             };
 
-            fetch('http://localhost:3000/api/banAccount', {
+            fetch(`${backendUrl}/api/banAccount`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json'
@@ -380,7 +381,7 @@ export default {
                 token: token,
             };
 
-            fetch('http://localhost:3000/api/deleteBanAccount', {
+            fetch(`${backendUrl}/api/deleteBanAccount`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json'
@@ -413,7 +414,7 @@ export default {
         },
         async getAllBadges() {
             try {
-                const url = `http://localhost:3000/api/allBadges?chatroom_id=${this.chatroom_id}`;
+                const url = `${backendUrl}/api/allBadges?chatroom_id=${this.chatroom_id}`;
                 const response = await fetch(url);
                 if (!response.ok) {
                     throw new Error('请求失败，请重试');
@@ -450,7 +451,7 @@ export default {
                 token: token,
             };
 
-            fetch('http://localhost:3000/api/addBadgesAccount', {
+            fetch(`${backendUrl}/api/addBadgesAccount`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json'
@@ -491,7 +492,7 @@ export default {
                 token: token,
             };
 
-            fetch('http://localhost:3000/api/deleteBadgesAccount', {
+            fetch(`${backendUrl}/api/deleteBadgesAccount`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json'
@@ -531,7 +532,7 @@ export default {
                 token: token,
             };
 
-            fetch('http://localhost:3000/api/deleteBadges', {
+            fetch(`${backendUrl}/api/deleteBadges`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json'
@@ -570,7 +571,7 @@ export default {
                 token: token,
             };
 
-            fetch('http://localhost:3000/api/deleteMessages', {
+            fetch(`${backendUrl}/api/deleteMessages`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json'
@@ -608,7 +609,7 @@ export default {
                 token: token,
             };
 
-            fetch('http://localhost:3000/api/deleteChatrooms', {
+            fetch(`${backendUrl}/api/deleteChatrooms`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json'

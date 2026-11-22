@@ -3,6 +3,18 @@
 
 import { defineConfig } from '#q-app/wrappers'
 
+const isPagesBuild = process.env.ZCHAT_PAGES === 'true'
+const backendAddress = process.env.ZCHAT_BACKEND_URL?.trim() || (isPagesBuild ? '' : 'http://localhost:3000')
+const backendUrl = backendAddress ? new URL(backendAddress) : null
+
+if (backendUrl) {
+  const { protocol, pathname, search, hash, username, password } = backendUrl
+  const allowedProtocols = isPagesBuild ? ['https:'] : ['http:', 'https:']
+  if (!allowedProtocols.includes(protocol) || pathname !== '/' || search || hash || username || password) {
+    throw new Error('ZCHAT_BACKEND_URL must be an HTTP(S) origin without a path, using HTTPS for GitHub Pages')
+  }
+}
+
 export default defineConfig((/* ctx */) => {
   return {
     // https://v2.quasar.dev/quasar-cli-vite/prefetch-feature
@@ -47,9 +59,9 @@ export default defineConfig((/* ctx */) => {
 
       // rebuildCache: true, // rebuilds Vite/linter/etc cache on startup
 
-      // publicPath: '/',
+      publicPath: isPagesBuild ? './' : '/',
       // analyze: true,
-      // env: {},
+      env: { ZCHAT_BACKEND_URL: backendUrl?.origin || '' },
       // rawDefine: {}
       // ignorePublicFolder: true,
       // minify: false,

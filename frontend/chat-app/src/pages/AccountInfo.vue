@@ -117,6 +117,7 @@
     </div>
 </template>
 <script>
+import { backendUrl } from 'src/backend';
 import { matArrowBack } from '@quasar/extras/material-icons';
 import { QMarkdown } from '@quasar/quasar-ui-qmarkdown'
 export default {
@@ -148,7 +149,7 @@ export default {
     },
     methods: {
         fetchAccountInfo() {
-            const url = `http://localhost:3000/api/accountInfo?id=${this.Id}`;
+            const url = `${backendUrl}/api/accountInfo?id=${this.Id}`;
             fetch(url)
                 .then(response => {
                     if (!response.ok) {
@@ -240,7 +241,7 @@ export default {
         },
         update(requestBody) {
             const queryParams = new URLSearchParams(requestBody).toString();
-            fetch(`http://localhost:3000/api/editAccount?${queryParams}`, {
+            fetch(`${backendUrl}/api/editAccount?${queryParams}`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',

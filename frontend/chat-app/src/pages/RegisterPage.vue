@@ -11,6 +11,7 @@
                 <q-card style="width: 400px;">
                     <q-card-section>
                         <div class="text-h6">Register</div>
+                        <div v-if="!backendUrl" class="text-grey-8 q-mt-sm">当前为前端预览。连接聊天服务器后即可注册账号。</div>
                     </q-card-section>
 
                     <q-card-section>
@@ -24,7 +25,7 @@
                     </q-card-section>
 
                     <q-card-actions>
-                        <q-btn label="Register" color="primary" @click="register" />
+                        <q-btn label="Register" color="primary" :disable="!backendUrl" @click="register" />
                     </q-card-actions>
                 </q-card>
             </q-page>
@@ -33,12 +34,14 @@
 </template>
 
 <script>
+import { backendUrl } from 'src/backend';
 import { matArrowBack } from '@quasar/extras/material-icons';
 import axios from 'axios';
 
 export default {
     data() {
         return {
+            backendUrl,
             username: '',
             password: '',
             confirmPassword: '',
@@ -53,7 +56,7 @@ export default {
                 // 检查密码和确认密码是否一致
                 if (this.password === this.confirmPassword) {
                     // 使用 axios 发送注册请求到后端
-                    axios.post('http://localhost:3000/register', {
+                    axios.post(`${backendUrl}/register`, {
                         username: this.username,
                         password: this.password,
                         avatar_url: this.Avatar_url,
@@ -67,7 +70,7 @@ export default {
                             console.error('Registration failed:', err);
                             this.$q.notify({
                                 color: 'negative',
-                                message: err.response.data.error || '注册失败，请重试',
+                                message: err.response?.data?.error || '注册失败，请检查服务器连接',
                                 icon: 'error'
                             });
                         });

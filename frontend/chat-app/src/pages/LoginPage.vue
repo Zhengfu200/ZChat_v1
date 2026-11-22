@@ -6,7 +6,7 @@
         <div class="text-weight-bold text-white">
           Login
         </div>
-        <div class="col text-center text-weight-bold" style="color: white;">
+        <div v-if="backendUrl" class="col text-center text-weight-bold" style="color: white;">
           请登录/注册后继续使用
         </div>
       </q-bar>
@@ -14,6 +14,7 @@
         <q-card style="width: 400px;">
           <q-card-section>
             <div class="text-h6">Login</div>
+            <div v-if="!backendUrl" class="text-grey-8 q-mt-sm">当前为前端预览。连接聊天服务器后即可登录、注册和聊天。</div>
           </q-card-section>
 
           <q-card-section>
@@ -22,7 +23,7 @@
           </q-card-section>
 
           <q-card-actions>
-            <q-btn label="Login" color="primary" @click="login" />
+            <q-btn label="Login" color="primary" :disable="!backendUrl" @click="login" />
             <q-btn flat label="Register" @click="goToRegister" />
           </q-card-actions>
         </q-card>
@@ -32,12 +33,14 @@
 </template>
 
 <script>
+import { backendUrl } from 'src/backend';
 import { matArrowBack } from '@quasar/extras/material-icons';
 import axios from 'axios';
 
 export default {
   data() {
     return {
+      backendUrl,
       matArrowBack,
       username: '',
       password: '',
@@ -46,7 +49,7 @@ export default {
   methods: {
     login() {
       if (this.username && this.password) {
-        axios.post('http://localhost:3000/login', {
+        axios.post(`${backendUrl}/login`, {
           username: this.username,
           password: this.password
         })
@@ -58,7 +61,7 @@ export default {
           .catch(err => {
             this.$q.notify({
               color: 'negative',
-              message: err.response.data.error,
+              message: err.response?.data?.error || '登录失败，请检查服务器连接',
               icon: 'error'
             });
           });
